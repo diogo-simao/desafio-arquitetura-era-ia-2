@@ -139,8 +139,8 @@ A suíte é formada por quatro arquivos em `evals/`, descritos em [`evals/README
 
 **CI.** O workflow [`gate.yml`](.github/workflows/gate.yml) roda em todo push e pull request: testes unitários, ambiente, gate em `production` e os itens do INC-06 em `development`. Os relatórios ficam como artefato da execução.
 
-- Execução aprovada na `main`: _link pendente da publicação_
-- Execução reprovada, num PR que desfaz a correção do INC-01: _link pendente da publicação_
+- Execução aprovada na `main`: [gate #3](https://github.com/diogo-simao/desafio-arquitetura-era-ia-2/actions/runs/51129964550)
+- Execução reprovada, no [PR #2](https://github.com/diogo-simao/desafio-arquitetura-era-ia-2/pull/2), que desfaz a correção do INC-01: [gate #5](https://github.com/diogo-simao/desafio-arquitetura-era-ia-2/actions/runs/51137177578)
 
 ## Mapa de decisões
 
