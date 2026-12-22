@@ -26,7 +26,7 @@ def current_scope(tenant_id: str) -> str:
     com a versão antiga e nunca mais é lida."""
     with db.connect() as conn:
         row = conn.execute("SELECT version FROM knowledge_version WHERE tenant_id = %s", (tenant_id,)).fetchone()
-    return f"{tenant_id}|base-{row[0] if row else 0}|{prompt.now():%Y-%m-%d}|regras-{RULES}"
+    return f"{prompt.now():%Y-%m-%d}|regras-{RULES}"
 
 
 def exact_key(scope: str, question: str) -> str:
