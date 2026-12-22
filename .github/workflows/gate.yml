@@ -1,0 +1,40 @@
+name: gate
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Testes unitários da política de conteúdo e do prompt
+        run: python3 -m unittest discover -s tests
+
+      - name: Subir o ambiente
+        run: cp .env.example .env && docker compose up -d --build --wait --wait-timeout 300
+
+      - name: Gate em production
+        run: python3 evals/gate.py --output evals/reports/production.json
+
+      - name: Política de telemetria em development
+        run: |
+          APP_ENV=development docker compose up -d --wait app
+          python3 evals/gate.py --only INC-06 --output evals/reports/development.json
+
+      - name: Logs dos serviços
+        if: failure()
+        run: docker compose logs --no-color --tail 200
+
+      - name: Relatórios
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorios-do-gate
+          path: evals/reports/

@@ -4,7 +4,7 @@ import hashlib
 import logging
 from pathlib import Path
 
-from . import config, db, llm
+from . import config, db, guard, llm
 
 log = logging.getLogger("assistant.knowledge")
 
@@ -75,39 +75,74 @@ def list_documents(tenant_id: str) -> list[dict]:
     return [{"doc_id": r[0], "title": r[1], "updated_at": r[2].isoformat()} for r in rows]
 
 
+def derive(tenant_id: str, doc_id: str, title: str, content: str) -> tuple[str, list[str], list[guard.Withheld]]:
+    """O que um documento leva ao índice: título, trechos e o que ficou retido. O original fica em `documents`."""
+    title = " ".join(title.split())
+    _, withheld = guard.admissible(title, tenant_id)
+    # O título vai para o prompt e para as fontes da resposta; se não é admissível, o doc_id o substitui.
+    safe_title = doc_id if withheld else title
+    body, withheld_body = guard.admissible(content, tenant_id)
+    return safe_title, chunk(safe_title, body), withheld + withheld_body
+
+
 def reindex(tenant_id: str) -> dict:
-    """Indexa os documentos novos ou alterados da empresa. Documentos sem mudança são pulados."""
-    with db.connect() as conn:
+    """Iguala o índice da empresa aos documentos dela e invalida as respostas derivadas da versão anterior.
+
+    É idempotente: sem mudança nos documentos nem na política de conteúdo, nada é alterado, e os caches
+    continuam valendo. Índice, versão da base e caches mudam na mesma transação.
+    """
+    summary = {"indexed": [], "unchanged": [], "removed": []}
+    with db.connect() as conn, conn.transaction():
+        conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (tenant_id,))
         documents = conn.execute("SELECT doc_id, title, content, content_hash FROM documents WHERE tenant_id = %s",
                                  (tenant_id,)).fetchall()
         indexed = {r[0]: r[1] for r in conn.execute(
             "SELECT DISTINCT doc_id, doc_hash FROM chunks WHERE tenant_id = %s", (tenant_id,)).fetchall()}
 
-    summary = {"indexed": [], "unchanged": []}
-    for doc_id, title, content, doc_hash in documents:
-        if indexed.get(doc_id) == doc_hash:
-            summary["unchanged"].append(doc_id)
-            continue
-        pieces = chunk(title, content)
-        vectors = llm.embed(pieces) if pieces else []
-        with db.connect() as conn:
+        for doc_id in sorted(indexed.keys() - {d[0] for d in documents}):
+            conn.execute("DELETE FROM chunks WHERE tenant_id = %s AND doc_id = %s", (tenant_id, doc_id))
+            summary["removed"].append(doc_id)
+
+        for doc_id, title, content, original_hash in documents:
+            doc_hash = f"{original_hash}:{guard.POLICY_ID}"
+            if indexed.get(doc_id) == doc_hash:
+                summary["unchanged"].append(doc_id)
+                continue
+            safe_title, pieces, withheld = derive(tenant_id, doc_id, title, content)
+            vectors = llm.embed(pieces) if pieces else []
             conn.execute("DELETE FROM chunks WHERE tenant_id = %s AND doc_id = %s", (tenant_id, doc_id))
             for ordinal, (text, vector) in enumerate(zip(pieces, vectors)):
                 conn.execute(
                     "INSERT INTO chunks (tenant_id, doc_id, doc_hash, ordinal, title, content, embedding) "
                     "VALUES (%s, %s, %s, %s, %s, %s, %s::vector)",
-                    (tenant_id, doc_id, doc_hash, ordinal, title, text, db.vector_literal(vector)),
+                    (tenant_id, doc_id, doc_hash, ordinal, safe_title, text, db.vector_literal(vector)),
                 )
-        summary["indexed"].append(doc_id)
-    log.info("reindex tenant=%s indexed=%s unchanged=%s", tenant_id, summary["indexed"], summary["unchanged"])
+            summary["indexed"].append(doc_id)
+            if withheld:
+                log.warning("conteúdo retido tenant=%s doc_id=%s motivos=%s", tenant_id, doc_id,
+                            sorted({w.reason for w in withheld}))
+
+        if summary["indexed"] or summary["removed"]:
+            conn.execute("INSERT INTO knowledge_version (tenant_id, version) VALUES (%s, 1) "
+                         "ON CONFLICT (tenant_id) DO UPDATE SET version = knowledge_version.version + 1", (tenant_id,))
+            conn.execute("DELETE FROM answer_cache WHERE tenant_id = %s", (tenant_id,))
+            conn.execute("DELETE FROM semantic_cache WHERE tenant_id = %s", (tenant_id,))
+    log.info("reindex tenant=%s indexed=%s unchanged=%s removed=%s", tenant_id, summary["indexed"],
+             summary["unchanged"], summary["removed"])
     return summary
 
 
 def seed() -> None:
-    """Carrega a base inicial de cada empresa quando o banco está vazio."""
+    """Carrega a base inicial quando o banco está vazio e deixa o índice de cada empresa em dia.
+
+    A reindexação na subida refaz o índice quando a política de conteúdo muda entre duas versões da aplicação.
+    """
     with db.connect() as conn:
-        if conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0] > 0:
-            return
+        tenants = [r[0] for r in conn.execute("SELECT DISTINCT tenant_id FROM documents ORDER BY 1").fetchall()]
+    if tenants:
+        for tenant_id in tenants:
+            reindex(tenant_id)
+        return
     base = Path(config.KNOWLEDGE_BASE_DIR)
     for tenant_dir in sorted(p for p in base.iterdir() if p.is_dir()):
         for path in sorted(tenant_dir.glob("*.md")):

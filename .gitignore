@@ -3,3 +3,6 @@ __pycache__/
 .pytest_cache/
 .venv/
 .env
+
+# Relatórios de execução da suíte (a baseline fica em evals/baselines/)
+evals/reports/

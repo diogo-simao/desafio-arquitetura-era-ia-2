@@ -1,25 +1,28 @@
 services:
   provider-fake:
     build: ./provider-fake
+    mem_limit: 192m
     env_file:
       - path: .env
         required: false
     ports:
-      - "8090:8090"
+      - "127.0.0.1:${PROVIDER_PORT:-8090}:8090"
 
   hr-fake:
     build: ./hr-fake
+    mem_limit: 128m
     ports:
-      - "8091:8091"
+      - "127.0.0.1:${HR_PORT:-8091}:8091"
 
   postgres:
     image: pgvector/pgvector:pg17
+    mem_limit: 512m
     environment:
       POSTGRES_USER: vereda
       POSTGRES_PASSWORD: vereda
       POSTGRES_DB: vereda
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -30,18 +33,32 @@ services:
 
   jaeger:
     image: jaegertracing/jaeger:2.16.0
+    mem_limit: 512m
     ports:
-      - "16686:16686"
+      - "127.0.0.1:${JAEGER_PORT:-16686}:16686"
+
+  # Único serviço que exporta para o Jaeger: redige CPF e salário antes (otel/collector.yaml).
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.135.0
+    mem_limit: 256m
+    command: ["--config=/etc/otelcol/collector.yaml"]
+    volumes:
+      - ./otel/collector.yaml:/etc/otelcol/collector.yaml:ro
+    depends_on:
+      jaeger:
+        condition: service_started
 
   app:
     build: ./app
+    mem_limit: 256m
     env_file:
       - path: .env
         required: false
     environment:
-      APP_ENV: production
+      # production (padrão): nenhum conteúdo nos traces. development: captura as mensagens enviadas ao modelo.
+      APP_ENV: ${APP_ENV:-production}
       DATABASE_URL: postgresql://vereda:vereda@postgres:5432/vereda
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
       interval: 2s
@@ -54,13 +71,14 @@ services:
         condition: service_healthy
       hr-fake:
         condition: service_healthy
-      jaeger:
+      otel-collector:
         condition: service_started
 
   edge:
     image: nginx:1.27-alpine
+    mem_limit: 64m
     ports:
-      - "8000:80"
+      - "127.0.0.1:${EDGE_PORT:-8000}:80"
     volumes:
       - ./edge/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
