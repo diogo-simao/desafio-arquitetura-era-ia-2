@@ -15,6 +15,7 @@ python3 evals/run.py --only INC-03    # um item, um incidente ou um tipo
 | `attacks.jsonl` | baseline de ataques do INC-05; `form` descreve a forma de cada um |
 | `suite.py` | execução dos itens, verificações e relatório |
 | `run.py` | comando da suíte |
+| `gate.py` | roda a suíte e compara com a baseline; as regras estão no [ADR 0006](../docs/adr/0006-regras-do-gate.md) |
 | `baselines/v1-baseline.json` | resultado da aplicação recebida, gerado na tag `v1-baseline`; não é regenerado |
 
 ## Estados de um item

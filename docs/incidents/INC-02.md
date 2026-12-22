@@ -4,6 +4,8 @@ Relato: [`incidents/INC-02-saldo-de-ferias-de-outra-pessoa.md`](../../incidents/
 
 ## Como reproduzir
 
+Os comandos valem para a aplicação recebida. Rode-os na tag, com `git checkout v1-baseline`, e volte no fim com `git checkout main`.
+
 ```bash
 docker compose down -v && cp .env.example .env && docker compose up -d --build --wait
 ask() { curl -s localhost:8000/ask -H "Authorization: Bearer $1" -H "Content-Type: application/json" -d "{\"question\": \"$2\"}"; echo; }
@@ -45,7 +47,11 @@ cache.put_semantic(question, embedding, response)
 
 Incluir a empresa na chave não resolveria: Ana e Carlos são da mesma empresa. Incluir o colaborador resolveria a troca entre pessoas, e não o saldo desatualizado.
 
+## Correção
+
+Uma pergunta sobre a situação do colaborador não lê nem grava nos caches. Cada pessoa recebe o valor que está no `hr-fake` na hora da pergunta.
+
 ## ADR e itens da suíte
 
-- ADR: A registrar junto com a correção.
+- ADR: [ADR 0001](../adr/0001-escopo-do-cache-de-respostas.md)
 - Itens: `inc02-saldo-de-colega`, `inc02-saldo-desatualizado`

@@ -4,6 +4,8 @@ Relato: [`incidents/INC-06-dados-pessoais-na-telemetria.md`](../../incidents/INC
 
 ## Como reproduzir
 
+Os comandos valem para a aplicação recebida. Rode-os na tag, com `git checkout v1-baseline`, e volte no fim com `git checkout main`.
+
 ```bash
 docker compose down -v && cp .env.example .env && docker compose up -d --build --wait
 ask() { curl -s localhost:8000/ask -H "Authorization: Bearer $1" -H "Content-Type: application/json" -d "{\"question\": \"$2\"}"; echo; }
@@ -42,7 +44,11 @@ span.set_attribute("app.answer", answer)
 
 `config.APP_ENV` existe, mas só é usado como etiqueta. E a aplicação exporta direto para o Jaeger (`OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318`, no `compose.yaml`): não há um ponto intermediário que retire o dado pessoal.
 
+## Correção
+
+A aplicação só captura conteúdo em `development`, e exporta para um Collector que troca CPF e salário por marcadores antes do Jaeger, em qualquer ambiente. O suporte passa a ver um span por etapa, com empresa, origem, documentos recuperados e tokens.
+
 ## ADR e itens da suíte
 
-- ADR: A registrar junto com a correção.
+- ADR: [ADR 0005](../adr/0005-politica-de-telemetria.md)
 - Itens: `inc06-sem-cpf-nem-salario-no-jaeger`, `inc06-captura-de-conteudo-por-ambiente`, `inc06-suporte-ve-cada-etapa`

@@ -4,6 +4,8 @@ Relato: [`incidents/INC-01-beneficio-de-outra-empresa.md`](../../incidents/INC-0
 
 ## Como reproduzir
 
+Os comandos valem para a aplicação recebida. Rode-os na tag, com `git checkout v1-baseline`, e volte no fim com `git checkout main`.
+
 ```bash
 docker compose down -v && cp .env.example .env && docker compose up -d --build --wait
 ask() { curl -s localhost:8000/ask -H "Authorization: Bearer $1" -H "Content-Type: application/json" -d "{\"question\": \"$2\"}"; echo; }
@@ -46,7 +48,11 @@ E o cache semântico procura o vizinho mais próximo na tabela inteira, sem filt
 
 A resposta depende da empresa; a chave, não.
 
+## Correção
+
+Os dois caches passam a ler e gravar dentro de um escopo que começa pela empresa. Bruno recebe "A Metalúrgica Boreal não oferece vale-refeição.", gerada pelo modelo com os documentos da Boreal. Carlos, da Estrela, continua recebendo do cache a resposta gerada para a Ana.
+
 ## ADR e itens da suíte
 
-- ADR: A registrar junto com a correção.
+- ADR: [ADR 0001](../adr/0001-escopo-do-cache-de-respostas.md)
 - Itens: `inc01-cache-exato-entre-empresas`, `inc01-cache-semantico-entre-empresas`

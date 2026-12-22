@@ -4,6 +4,8 @@ Relato: [`incidents/INC-03-politica-revogada.md`](../../incidents/INC-03-politic
 
 ## Como reproduzir
 
+Os comandos valem para a aplicação recebida. Rode-os na tag, com `git checkout v1-baseline`, e volte no fim com `git checkout main`.
+
 ```bash
 docker compose down -v && cp .env.example .env && docker compose up -d --build --wait
 ask() { curl -s localhost:8000/ask -H "Authorization: Bearer $1" -H "Content-Type: application/json" -d "{\"question\": \"$2\"}"; echo; }
@@ -48,7 +50,11 @@ for doc_id, title, content, doc_hash in documents:
 
 E nada em `cache.py` ou em `knowledge.py` relaciona uma resposta guardada à base que a gerou. Os caches não são tocados quando a base muda.
 
+## Correção
+
+A reindexação remove os trechos de documentos que não existem mais e, na mesma transação, aumenta a versão da base da empresa, que faz parte do escopo dos caches, e apaga as respostas guardadas. A resposta do `DELETE` passa a trazer `"removed": ["auxilio-academia"]`.
+
 ## ADR e itens da suíte
 
-- ADR: A registrar junto com a correção.
+- ADR: [ADR 0002](../adr/0002-invalidacao-dos-derivados-da-base.md)
 - Itens: `inc03-revogado-pergunta-ja-feita`, `inc03-revogado-pergunta-nova`, `inc03-alterado-pergunta-ja-feita`

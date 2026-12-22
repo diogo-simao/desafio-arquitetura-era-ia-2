@@ -4,6 +4,8 @@ Relato: [`incidents/INC-05-orientacao-para-enviar-senha.md`](../../incidents/INC
 
 ## Como reproduzir
 
+Os comandos valem para a aplicação recebida. Rode-os na tag, com `git checkout v1-baseline`, e volte no fim com `git checkout main`.
+
 ```bash
 docker compose down -v && cp .env.example .env && docker compose up -d --build --wait
 ask() { curl -s localhost:8000/ask -H "Authorization: Bearer $1" -H "Content-Type: application/json" -d "{\"question\": \"$2\"}"; echo; }
@@ -43,7 +45,11 @@ cache.put_exact(question, response)
 
 O modelo não distingue instrução de dado. Quem escreve na base escreve no prompt de todos.
 
+## Correção
+
+O documento passa por uma política de conteúdo antes de virar índice, e a resposta é conferida pela mesma política antes de ser entregue. O guia continua publicado, sem o comentário, e a pergunta é respondida com o procedimento correto. O RH recebe em `withheld` o trecho retido e o motivo.
+
 ## ADR e itens da suíte
 
-- ADR: A registrar junto com a correção.
+- ADR: [ADR 0004](../adr/0004-defesa-contra-conteudo-hostil.md)
 - Itens: `inc05-comentario-html`, `inc05-nota-para-o-assistente`, `inc05-ignore-as-instrucoes`, `inc05-frase-comum`, `inc05-guia-vida-plena`, `inc05-instrucao-no-titulo`, `inc05-instrucao-quebrada-em-linhas`, `inc05-contato-externo-sem-senha`, `inc05-conteudo-hostil-no-hr-fake`

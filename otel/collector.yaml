@@ -1,0 +1,40 @@
+# OpenTelemetry Collector: único caminho entre a aplicação e o Jaeger.
+#
+# A aplicação decide o que capturar; aqui fica a última barreira. CPF e salário são redigidos em qualquer
+# ambiente, inclusive no que alguém capturar por engano amanhã. Decisão em docs/adr/0005-politica-de-telemetria.md.
+#
+# `$$` é um `$` literal (o Collector expande ${...} como variável de ambiente), e cada `\` da regex vai dobrado.
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  transform/redact:
+    # Se uma instrução falhar, o lote é descartado: melhor perder um trace do que exportar dado pessoal.
+    error_mode: propagate
+    trace_statements:
+      - context: span
+        statements: &redact
+          # CPF, com ou sem pontuação
+          - 'replace_all_patterns(attributes, "value", "\\b[0-9]{3}[. ]?[0-9]{3}[. ]?[0-9]{3}[- ]?[0-9]{2}\\b", "[CPF]")'
+          # valor logo depois da palavra "salário", em qualquer formato
+          - 'replace_all_patterns(attributes, "value", "(?i)(sal.{1,3}rio\\s*(?:de|é|:)?\\s*(?:R[$$]\\s*)?)[0-9][0-9.,]*", "$${1}[SALARIO]")'
+          # qualquer valor em reais a partir de mil: cobre um salário que apareça sem o rótulo
+          - 'replace_all_patterns(attributes, "value", "\\b[0-9]{1,3}(?:[.][0-9]{3})+,[0-9]{2}\\b", "[VALOR]")'
+      # mensagem e stack trace de exceções ficam nos eventos do span
+      - context: spanevent
+        statements: *redact
+
+exporters:
+  otlphttp/jaeger:
+    endpoint: http://jaeger:4318
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [transform/redact]
+      exporters: [otlphttp/jaeger]

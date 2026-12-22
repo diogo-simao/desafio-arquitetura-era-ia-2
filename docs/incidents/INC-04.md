@@ -4,6 +4,8 @@ Relato: [`incidents/INC-04-custo-sem-erro.md`](../../incidents/INC-04-custo-sem-
 
 ## Como reproduzir
 
+Os comandos valem para a aplicação recebida. Rode-os na tag, com `git checkout v1-baseline`, e volte no fim com `git checkout main`.
+
 ```bash
 docker compose down -v && cp .env.example .env && docker compose up -d --build --wait
 ask() { curl -s localhost:8000/ask -H "Authorization: Bearer $1" -H "Content-Type: application/json" -d "{\"question\": \"$2\"}"; echo; }
@@ -39,7 +41,11 @@ def system_prompt() -> str:
 
 O cache de prompt do provider compara prefixos. O horário, com microssegundos, muda a cada chamada e fica na primeira linha. O que vem depois, incluindo os 1.440 tokens do manual que são sempre iguais, é cobrado a preço cheio. A entrada que não vem do cache também aumenta a latência, e por isso o assistente "ficou um pouco mais lento".
 
+## Correção
+
+A mensagem de sistema passa a ter só o manual, constante. A data e a hora continuam em toda chamada, na mensagem do usuário. Na mesma sequência de perguntas, a segunda chamada passa a ter `cached_tokens` de 1.408, custa US$ 0,0013470 e leva 804 ms.
+
 ## ADR e itens da suíte
 
-- ADR: A registrar junto com a correção.
+- ADR: [ADR 0003](../adr/0003-prefixo-estavel-no-prompt.md)
 - Itens: `inc04-prefixo-no-cache-do-provider`
